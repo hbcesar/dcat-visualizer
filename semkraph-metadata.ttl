@@ -1,0 +1,52 @@
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix xml: <http://www.w3.org/XML/1998/namespace> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+<https://w3id.org/combini>
+    a <http://www.w3.org/ns/dcat#Catalog> ;
+    <http://purl.org/dc/terms/title> "Complementary and Integrative Health Resources" ;
+    <http://purl.org/dc/terms/description> "This catalog describes resources produced in the context of the connecting COmplementary Medicine evidence and BIological kNowledge to support Integrative health (COMBINI) project." ;
+    <http://purl.org/dc/terms/publisher> <https://combini-hub.github.io/> ;
+    <http://purl.org/dc/terms/hasVersion> "1.0" ;
+    <http://purl.org/dc/terms/language> <http://id.loc.gov/vocabulary/iso639-1/en> ;
+    <http://xmlns.com/foaf/0.1/homePage> <https://combini-hub.github.io/> ;
+    <http://www.w3.org/ns/dcat#themeTaxonomy> <http://purl.obolibrary.org/obo/NCIT_C15178>, <http://purl.obolibrary.org/obo/NCIT_C15447>, <http://purl.obolibrary.org/obo/NCIT_C63474>, <http://purl.obolibrary.org/obo/NCIT_C62739>, <http://purl.obolibrary.org/obo/CHEBI_23888>, <https://uts.nlm.nih.gov/uts/umls/concept/C1148475>, <https://uts.nlm.nih.gov/uts/umls/concept/C1882127>, <https://uts.nlm.nih.gov/uts/umls/concept/C5392103>, <https://uts.nlm.nih.gov/uts/umls/concept/C6016525> ;
+    <http://www.w3.org/ns/dcat#dataset> <https://w3id.org/combini/semkraph> .
+
+<https://combini-hub.github.io/>
+    a <http://xmlns.com/foaf/0.1/Agent> ;
+    <http://xmlns.com/foaf/0.1/name> "COMBINI Project" .
+
+<https://w3id.org/combini/semkraph>
+    a <http://www.w3.org/ns/dcat#Dataset> ;
+    <http://purl.org/dc/terms/title> "SemKraph KG" ;
+    <http://purl.org/dc/terms/description> "SemKraph is a knowledge graph build from the combination of the SemMedKG, iKraph and the Complementary Medicine Ontology (COMBO)." ;
+    <http://purl.org/dc/terms/publisher> <https://combini-hub.github.io/> ;
+    <http://purl.org/dc/terms/hasVersion> "1.0" ;
+    <http://purl.org/dc/terms/language> <http://id.loc.gov/vocabulary/iso639-1/en> ;
+    <http://purl.org/dc/terms/license> <https://w3id.org/combini/semkraph/license> ;
+    <http://purl.org/dc/terms/issued> "2026-07-27"^^<http://www.w3.org/2001/XMLSchema#dateTime> ;
+    <http://purl.org/dc/terms/modified> "2026-07-27"^^<http://www.w3.org/2001/XMLSchema#dateTime> ;
+    <http://www.w3.org/ns/dcat#theme> <http://purl.obolibrary.org/obo/NCIT_C15178>, <http://purl.obolibrary.org/obo/NCIT_C15447>, <http://purl.obolibrary.org/obo/NCIT_C63474>, <http://purl.obolibrary.org/obo/NCIT_C62739>, <http://purl.obolibrary.org/obo/CHEBI_23888>, <https://uts.nlm.nih.gov/uts/umls/concept/C1148475>, <https://uts.nlm.nih.gov/uts/umls/concept/C1882127>, <https://uts.nlm.nih.gov/uts/umls/concept/C5392103>, <https://uts.nlm.nih.gov/uts/umls/concept/C6016525> ;
+    <http://www.w3.org/ns/dcat#contactPoint> <https://combini-hub.github.io/about/> ;
+    <http://www.w3.org/ns/dcat#keyword> "Complementary Medicine", "Dietary Interventions", "SemMedDB", "iKraph", "COMBO" ;
+    <http://www.w3.org/ns/dcat#distribution> <https://w3id.org/combini/semkraph/kgx> .
+
+<https://w3id.org/combini/semkraph/kgx>
+    a <http://www.w3.org/ns/dcat#Distribution> ;
+    <http://purl.org/dc/terms/title> "KGX Distribution of SemKraph" ;
+    <http://purl.org/dc/terms/description> "This is the KGX compliant distribution of SemKraph." ;
+    <http://purl.org/dc/terms/publisher> <https://combini-hub.github.io> ;
+    <http://purl.org/dc/terms/hasVersion> "1.0" ;
+    <http://purl.org/dc/terms/language> <http://id.loc.gov/vocabulary/iso639-1/en> ;
+    <http://purl.org/dc/terms/license> <https://w3id.org/combini/semkraph/license> ;
+    <http://purl.org/dc/terms/issued> "2026-07-27"^^<http://www.w3.org/2001/XMLSchema#dateTime> ;
+    <http://purl.org/dc/terms/modified> "2026-07-27"^^<http://www.w3.org/2001/XMLSchema#dateTime> ;
+    <http://www.w3.org/ns/dcat#accessURL> <https://github.com/COMBINI-Hub/semkraphkg-pipeline> ;
+    <http://www.w3.org/ns/dcat#mediaType> "https://www.iana.org/assignments/media-types/text/csv" ;
+    <http://www.w3.org/ns/dcat#format> "KGX" .
