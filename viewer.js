@@ -268,7 +268,45 @@ function parseTurtle(text) {
     pos++;
   }
 
-  return triples;
+  return { triples, prefixes };
+}
+
+// ---------------------------------------------------------------------
+// IRI shortening for data not covered by the shape — uses whatever
+// @prefix declarations were in the loaded file itself (falls back to a
+// humanized guess from the local name if no prefix matches).
+// ---------------------------------------------------------------------
+
+function compactIri(iri, prefixes) {
+  let bestPrefix = null, bestNsLen = -1;
+  for (const [p, ns] of Object.entries(prefixes || {})) {
+    if (ns && iri.startsWith(ns) && ns.length > bestNsLen) {
+      bestPrefix = p;
+      bestNsLen = ns.length;
+    }
+  }
+  if (bestPrefix === null) return null;
+  return (bestPrefix ? bestPrefix + ':' : ':') + iri.slice(bestNsLen);
+}
+
+function localNameOf(iri) {
+  const idx = Math.max(iri.lastIndexOf('#'), iri.lastIndexOf('/'));
+  return idx >= 0 ? iri.slice(idx + 1) : iri;
+}
+
+function humanizeLocalName(name) {
+  const spaced = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim();
+  return spaced.replace(/\b\w/g, c => c.toUpperCase()) || name;
+}
+
+function describeIri(iri, prefixes) {
+  const compact = compactIri(iri, prefixes);
+  const local = localNameOf(iri);
+  return {
+    label: humanizeLocalName(local),
+    compact: compact || local,
+    iri,
+  };
 }
 
 // ---------------------------------------------------------------------
@@ -370,9 +408,134 @@ function renderValueRow(term, prop) {
 // which doubles as a lightweight completeness check on the data.
 // ---------------------------------------------------------------------
 
+// ---------------------------------------------------------------------
+// Generic rendering — for data the shape doesn't describe: properties
+// with no matching sh:property, and (when followed) the resources they
+// point at. Visually distinct from the shape-driven tree (dashed,
+// neutral-toned) so it's clear what's shape-verified vs. just present
+// in the file. A single visited-set is threaded through the whole
+// render (shape-driven and generic alike) so the same subject is never
+// expanded twice — both a cycle guard and a de-duplication measure.
+// ---------------------------------------------------------------------
+
+function extraTriplesFor(subject, schema, triples) {
+  const known = new Set((schema ? schema.properties : []).map(p => p.path));
+  return triples.filter(t => t.s === subject && t.p !== RDF_TYPE && !known.has(t.p));
+}
+
+function groupByPredicate(triples) {
+  const byPred = new Map();
+  triples.forEach(t => {
+    if (!byPred.has(t.p)) byPred.set(t.p, []);
+    byPred.get(t.p).push(t);
+  });
+  return byPred;
+}
+
+function renderGenericFieldGroup(predicateIri, group, triples, prefixes, visited) {
+  const info = describeIri(predicateIri, prefixes);
+  const wrap = document.createElement('div');
+  wrap.className = 'field-group generic-field';
+
+  const label = document.createElement('div');
+  label.className = 'field-label';
+  label.textContent = info.label;
+  wrap.appendChild(label);
+
+  const iriLine = document.createElement('div');
+  iriLine.className = 'property-iri';
+  iriLine.textContent = info.compact;
+  iriLine.title = info.iri;
+  wrap.appendChild(iriLine);
+
+  const valuesEl = document.createElement('div');
+  valuesEl.className = 'field-values';
+  group.forEach(t => {
+    const isRef = (t.o.type === 'iri' || t.o.type === 'bnode');
+    const hasOwnData = isRef && triples.some(x => x.s === t.o.value);
+    if (hasOwnData) {
+      valuesEl.appendChild(renderGenericResourceCard(t.o.value, triples, prefixes, visited));
+    } else {
+      valuesEl.appendChild(renderValueRow(t.o, null));
+    }
+  });
+  wrap.appendChild(valuesEl);
+  return wrap;
+}
+
+function renderExtraPropertiesSection(subject, schema, triples, prefixes, visited) {
+  const extra = extraTriplesFor(subject, schema, triples);
+  if (extra.length === 0) return null;
+
+  const byPred = groupByPredicate(extra);
+  const details = document.createElement('details');
+  details.className = 'extra-properties';
+  const summary = document.createElement('summary');
+  summary.textContent = 'Additional properties (' + byPred.size + ')';
+  details.appendChild(summary);
+
+  const body = document.createElement('div');
+  body.className = 'extra-properties-body';
+  byPred.forEach((group, pred) => {
+    body.appendChild(renderGenericFieldGroup(pred, group, triples, prefixes, visited));
+  });
+  details.appendChild(body);
+  return details;
+}
+
+function renderGenericResourceCard(subject, triples, prefixes, visited) {
+  if (visited.has(subject)) {
+    const already = document.createElement('div');
+    already.className = 'already-shown';
+    already.textContent = '(already shown above \u2014 ' + subject + ')';
+    return already;
+  }
+  const nextVisited = new Set(visited);
+  nextVisited.add(subject);
+
+  const details = document.createElement('details');
+  details.className = 'card generic-card';
+  details.open = false;
+  details.dataset.cardId = 'card-' + (cardIdCounter++);
+
+  const types = [...new Set(
+    triples.filter(t => t.s === subject && t.p === RDF_TYPE && t.o.type === 'iri').map(t => t.o.value)
+  )];
+
+  const summary = document.createElement('summary');
+  const titleSpan = document.createElement('span');
+  titleSpan.textContent = types.length
+    ? types.map(t => describeIri(t, prefixes).compact).join(', ')
+    : 'Resource';
+  summary.appendChild(titleSpan);
+  if (!subject.startsWith('_:')) {
+    const subjEl = document.createElement('span');
+    subjEl.className = 'subject-uri';
+    subjEl.textContent = subject;
+    summary.appendChild(subjEl);
+  }
+  details.appendChild(summary);
+
+  const body = document.createElement('div');
+  body.className = 'card-body';
+  const own = triples.filter(t => t.s === subject && t.p !== RDF_TYPE);
+  if (own.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-placeholder';
+    empty.textContent = 'No further data for this resource.';
+    body.appendChild(empty);
+  } else {
+    groupByPredicate(own).forEach((group, pred) => {
+      body.appendChild(renderGenericFieldGroup(pred, group, triples, prefixes, nextVisited));
+    });
+  }
+  details.appendChild(body);
+  return details;
+}
+
 let cardIdCounter = 0;
 
-function renderFieldGroup(prop, subject, triples) {
+function renderFieldGroup(prop, subject, triples, prefixes, visited) {
   const matches = triples.filter(t => t.s === subject && t.p === prop.path);
 
   if (prop.nestedSchemaId) {
@@ -404,7 +567,7 @@ function renderFieldGroup(prop, subject, triples) {
     const cardsEl = document.createElement('div');
     cardsEl.className = 'cards';
     objectMatches.forEach(t => {
-      const card = renderResourceCard(t.o.value, nestedSchema, triples, false);
+      const card = renderResourceCard(t.o.value, nestedSchema, triples, false, prefixes, visited);
       cardsEl.appendChild(card);
     });
     wrap.appendChild(cardsEl);
@@ -441,8 +604,17 @@ function renderFieldGroup(prop, subject, triples) {
   return wrap;
 }
 
-function renderResourceCard(subject, schema, triples, isRoot) {
+function renderResourceCard(subject, schema, triples, isRoot, prefixes, visited) {
   countBySchema(schema);
+
+  if (!isRoot && visited.has(subject)) {
+    const already = document.createElement('div');
+    already.className = 'already-shown';
+    already.textContent = '(already shown above \u2014 ' + subject + ')';
+    return already;
+  }
+  const nextVisited = new Set(visited);
+  nextVisited.add(subject);
 
   if (isRoot) {
     const card = document.createElement('div');
@@ -453,6 +625,7 @@ function renderResourceCard(subject, schema, triples, isRoot) {
     typeLabel.className = 'type-label';
     typeLabel.textContent = schema.label;
     heading.appendChild(typeLabel);
+    appendTypeBadges(heading, subject, triples, prefixes, schema.targetClass);
     if (!subject.startsWith('_:')) {
       const subjEl = document.createElement('span');
       subjEl.className = 'subject-uri';
@@ -460,7 +633,9 @@ function renderResourceCard(subject, schema, triples, isRoot) {
       heading.appendChild(subjEl);
     }
     card.appendChild(heading);
-    appendFieldGroups(card, schema, subject, triples);
+    appendFieldGroups(card, schema, subject, triples, prefixes, nextVisited);
+    const extra = renderExtraPropertiesSection(subject, schema, triples, prefixes, nextVisited);
+    if (extra) card.appendChild(extra);
     return card;
   }
 
@@ -473,6 +648,7 @@ function renderResourceCard(subject, schema, triples, isRoot) {
   const titleSpan = document.createElement('span');
   titleSpan.textContent = schema.label;
   summary.appendChild(titleSpan);
+  appendTypeBadges(summary, subject, triples, prefixes, schema.targetClass);
   if (!subject.startsWith('_:')) {
     const subjEl = document.createElement('span');
     subjEl.className = 'subject-uri';
@@ -483,16 +659,39 @@ function renderResourceCard(subject, schema, triples, isRoot) {
 
   const body = document.createElement('div');
   body.className = 'card-body';
-  appendFieldGroups(body, schema, subject, triples);
+  appendFieldGroups(body, schema, subject, triples, prefixes, nextVisited);
+  const extra = renderExtraPropertiesSection(subject, schema, triples, prefixes, nextVisited);
+  if (extra) body.appendChild(extra);
   details.appendChild(body);
 
   return details;
 }
 
-function appendFieldGroups(container, schema, subject, triples) {
+function extraTypesFor(subject, triples, excludeClass) {
+  return [...new Set(
+    triples
+      .filter(t => t.s === subject && t.p === RDF_TYPE && t.o.type === 'iri' && t.o.value !== excludeClass)
+      .map(t => t.o.value)
+  )];
+}
+
+function appendTypeBadges(container, subject, triples, prefixes, excludeClass) {
+  extraTypesFor(subject, triples, excludeClass).forEach(typeIri => {
+    const badge = document.createElement('a');
+    badge.className = 'type-badge';
+    badge.href = typeIri;
+    badge.target = '_blank';
+    badge.rel = 'noopener noreferrer';
+    badge.textContent = describeIri(typeIri, prefixes).compact;
+    badge.title = typeIri;
+    container.appendChild(badge);
+  });
+}
+
+function appendFieldGroups(container, schema, subject, triples, prefixes, visited) {
   let anyRendered = false;
   schema.properties.forEach(prop => {
-    const el = renderFieldGroup(prop, subject, triples);
+    const el = renderFieldGroup(prop, subject, triples, prefixes, visited);
     if (el) {
       container.appendChild(el);
       anyRendered = true;
@@ -535,6 +734,7 @@ function renderSummaryStats(container) {
 // ---------------------------------------------------------------------
 
 let currentTriples = [];
+let currentPrefixes = {};
 let currentRoots = [];
 let currentSourceLabel = '';
 let currentRawText = '';
@@ -547,6 +747,69 @@ function findRootSubjects(triples, targetClass) {
   return [...new Set(subjects)];
 }
 
+function collectTypeCounts(triples) {
+  const bySubject = new Map(); // type IRI -> Set(subjects)
+  triples
+    .filter(t => t.p === RDF_TYPE && t.o.type === 'iri')
+    .forEach(t => {
+      if (!bySubject.has(t.o.value)) bySubject.set(t.o.value, new Set());
+      bySubject.get(t.o.value).add(t.s);
+    });
+  return [...bySubject.entries()]
+    .map(([type, subs]) => ({ type, subjects: [...subs] }))
+    .sort((a, b) => b.subjects.length - a.subjects.length);
+}
+
+function renderGenericTypeBrowser(container, triples, prefixes, targetClass) {
+  const types = collectTypeCounts(triples);
+  const wrap = document.createElement('div');
+  wrap.className = 'generic-browser';
+
+  if (types.length === 0) {
+    wrap.appendChild(renderPlaceholder(
+      'No resource of type <' + targetClass + '> was found, and the file has no typed resources at all to fall back on.'
+    ));
+    container.appendChild(wrap);
+    return;
+  }
+
+  const intro = document.createElement('p');
+  intro.className = 'hint generic-browser-intro';
+  intro.textContent = 'No resource of type <' + targetClass + '> was found, but this file does contain:';
+  wrap.appendChild(intro);
+
+  const chipRow = document.createElement('div');
+  chipRow.className = 'type-chip-row';
+  types.forEach(({ type, subjects }) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'type-chip';
+    chip.textContent = subjects.length + ' \u00d7 ' + describeIri(type, prefixes).compact;
+    chip.title = type;
+    chip.addEventListener('click', () => renderGenericTypeResults(wrap, subjects, triples, prefixes, type));
+    chipRow.appendChild(chip);
+  });
+  wrap.appendChild(chipRow);
+  container.appendChild(wrap);
+}
+
+function renderGenericTypeResults(container, subjects, triples, prefixes, type) {
+  Array.from(container.querySelectorAll('.generic-type-results')).forEach(el => el.remove());
+  const results = document.createElement('div');
+  results.className = 'generic-type-results';
+  const heading = document.createElement('p');
+  heading.className = 'hint';
+  heading.textContent = 'Showing ' + subjects.length + ' resource' + (subjects.length === 1 ? '' : 's') +
+    ' of type ' + describeIri(type, prefixes).compact + ' (unshaped \u2014 not verified against the SHACL shape):';
+  results.appendChild(heading);
+  const cardsEl = document.createElement('div');
+  cardsEl.className = 'cards generic-cards';
+  const visited = new Set();
+  subjects.forEach(subj => cardsEl.appendChild(renderGenericResourceCard(subj, triples, prefixes, visited)));
+  results.appendChild(cardsEl);
+  container.appendChild(results);
+}
+
 function renderViewer() {
   cardIdCounter = 0;
   statCounts = {};
@@ -556,10 +819,7 @@ function renderViewer() {
 
   const rootSchema = SCHEMAS[ROOT_ID];
   if (currentRoots.length === 0) {
-    root.appendChild(renderPlaceholder(
-      'No resource of type <' + (rootSchema.targetClass || rootSchema.shapeName) + '> was found' +
-      (currentSourceLabel ? ' in ' + currentSourceLabel : '') + '.'
-    ));
+    renderGenericTypeBrowser(root, currentTriples, currentPrefixes, rootSchema.targetClass || rootSchema.shapeName);
     return;
   }
 
@@ -595,7 +855,7 @@ function renderChosenResource(subject) {
   Array.from(root.querySelectorAll('.resource-card, .summary-stats, .raw-source')).forEach(el => el.remove());
 
   const rootSchema = SCHEMAS[ROOT_ID];
-  const card = renderResourceCard(subject, rootSchema, currentTriples, true);
+  const card = renderResourceCard(subject, rootSchema, currentTriples, true, currentPrefixes, new Set());
 
   const statsEl = document.createElement('div');
   renderSummaryStats(statsEl);
@@ -645,10 +905,13 @@ function processTurtleText(text, sourceLabel) {
   currentRawText = text;
   currentSourceLabel = sourceLabel;
   try {
-    currentTriples = parseTurtle(text);
+    const parsed = parseTurtle(text);
+    currentTriples = parsed.triples;
+    currentPrefixes = parsed.prefixes;
   } catch (e) {
     setStatus('Could not parse ' + sourceLabel + ' as Turtle: ' + e.message, 'error');
     currentTriples = [];
+    currentPrefixes = {};
     currentRoots = [];
     showEmptyState();
     return;

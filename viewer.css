@@ -174,6 +174,13 @@
     font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink-faint);
     word-break: break-all;
   }
+  .type-badge {
+    display: inline-block; font-size: 0.72rem; font-weight: 500; color: var(--ink-soft);
+    background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 999px;
+    padding: 0.1rem 0.55rem; text-decoration: none; vertical-align: middle;
+  }
+  .type-badge:hover { border-color: var(--border-strong); color: var(--ink); }
+  details.card > summary .type-badge { margin-left: 0.2rem; }
 
   .field-group { margin-bottom: 1.15rem; }
   .field-group:last-child { margin-bottom: 0; }
@@ -241,8 +248,17 @@
     flex-direction: column;
     gap: 0.85rem;
     margin: 0.6rem 0 0.25rem 0.15rem;
+    # padding-left: 1.5rem;
   }
-
+  # .cards::before {
+  #   content: '';
+  #   position: absolute;
+  #   left: 0; top: 0; bottom: 0;
+  #   width: 2px;
+  #   background: var(--tree-color);
+  #   opacity: 0.35;
+  #   border-radius: 2px;
+  # }
 
   details.card {
     position: relative;
@@ -294,6 +310,56 @@
 
   .card-body { padding: 0.2rem 1.1rem 0; }
 
+  /* -- extra data the shape doesn't describe --------------------------- */
+  /* Deliberately distinct from the shape-driven tree above (dashed,
+     neutral-toned, collapsed by default) so it reads as "present in the
+     file, not verified by the shape" rather than blending into the
+     structured view. */
+  .extra-properties {
+    margin-top: 1.25rem; padding-top: 0.9rem; border-top: 1px dashed var(--border-strong);
+  }
+  .extra-properties > summary {
+    cursor: pointer; font-size: 0.82rem; color: var(--ink-soft); font-weight: 600;
+    list-style: none;
+  }
+  .extra-properties > summary::-webkit-details-marker { display: none; }
+  .extra-properties > summary::before { content: '\25B8  '; color: var(--ink-faint); }
+  .extra-properties[open] > summary::before { content: '\25BE  '; }
+  .extra-properties-body { margin-top: 0.9rem; }
+
+  .field-group.generic-field .field-label { color: var(--ink-soft); }
+  .property-iri {
+    font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-faint);
+    margin: -0.2rem 0 0.35rem; word-break: break-all;
+  }
+
+  details.card.generic-card {
+    border: 1px dashed var(--border-strong);
+    border-left: 3px dashed var(--ink-faint);
+    background: var(--surface-sunken);
+    box-shadow: none;
+  }
+  details.card.generic-card > summary { color: var(--ink-soft); font-family: var(--font-body); font-weight: 600; }
+  details.card.generic-card > summary::before { border-color: transparent transparent transparent var(--ink-faint); }
+  details.card.generic-card > summary:hover { background: rgba(0, 0, 0, 0.03); }
+  .generic-cards { padding-left: 0; }
+  .generic-cards::before { display: none; }
+  .generic-cards details.card.generic-card::before { display: none; }
+
+  .already-shown {
+    font-size: 0.85rem; color: var(--ink-faint); font-style: italic;
+  }
+
+  .generic-browser-intro { margin-bottom: 0.75rem; }
+  .type-chip-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .type-chip {
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 999px;
+    padding: 0.4rem 0.9rem; font-size: 0.83rem; color: var(--ink); cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .type-chip:hover { background: var(--pine-soft); border-color: var(--pine); }
+  .generic-type-results { margin-top: 1.25rem; }
+
   /* -- raw source + empty/error states --------------------------------- */
   .raw-source { margin-top: 1.5rem; }
   .raw-source summary {
@@ -322,8 +388,4 @@
     .loader-tabs { flex-wrap: wrap; }
     .input-row { flex-wrap: wrap; }
     button.primary { width: 100%; }
-  }
-
-  #ttl-paste {
-    width: 100%;
   }
